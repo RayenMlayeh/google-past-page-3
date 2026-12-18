@@ -67,6 +67,7 @@ So treat a position as approximate, and run a query more than once if the exact 
 ## Limits
 
 - **Small test so far:** one query, two runs, one connection. Reports are welcome in the issues.
+- **No real addresses.** Signed out, Google hides them behind `google.com/goto?url=...` links. The script prints those; clicking one opens the real page.
 - **CAPTCHAs happen.** Go slowly. The script stops at the first one and tells you how to continue.
 - **It can stop working any day.** Google can close this path whenever it wants.
 - **Google's terms** restrict automated access. This is for learning and small tests; what you do with it is your responsibility.

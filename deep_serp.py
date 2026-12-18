@@ -12,11 +12,11 @@ import time
 from html import unescape
 from urllib.parse import urlencode, urljoin
 
-from camoufox.sync_api import Camoufox
 from curl_cffi import requests
+from patchright.sync_api import sync_playwright
 
 GOOGLE = "https://www.google.com"
-BROWSER = "firefox147"  # plain requests look like the browser that opened the session
+BROWSER = "chrome"  # plain requests look like the browser that opened the session
 LOADER_HEADERS = {"Accept": "*/*", "Sec-Fetch-Dest": "empty", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Site": "same-origin"}
 
 
@@ -58,28 +58,29 @@ def loader_url(query, ei, page):
 
 
 def first_page(query):
-    """Google checks the first search with JavaScript, so a real browser does it. Returns page 1 and a session."""
-    for headless in (True, False):  # hidden; visible only if there is a CAPTCHA to solve
-        with Camoufox(headless=headless) as browser:
-            tab = browser.new_page()
-            tab.goto(GOOGLE)
-            if tab.query_selector("#W0wltc"):  # "Reject all" in the EU cookie dialog
-                tab.click("#W0wltc")
-            tab.fill("textarea[name=q]", query)
-            tab.press("textarea[name=q]", "Enter")
-            tab.wait_for_selector("#rso, form#captcha-form", state="attached", timeout=60_000)
-            if tab.query_selector("form#captcha-form"):
-                if headless:
-                    continue
-                print("CAPTCHA: solve it in the browser window, the script continues by itself.", flush=True)
-                tab.wait_for_selector("#rso", state="attached", timeout=0)
-            tab.wait_for_load_state()  # the links to the next pages come last
-            agent, languages = tab.evaluate("[navigator.userAgent, navigator.languages.join(',')]")
-            headers = {"User-Agent": agent, "Accept-Language": languages, "Referer": f"{GOOGLE}/"}
-            session = requests.Session(impersonate=BROWSER, headers=headers)
-            for cookie in tab.context.cookies(GOOGLE):
-                session.cookies.set(cookie["name"], cookie["value"], domain=cookie["domain"])
-            return tab.content(), session
+    """Google checks the first search with JavaScript, so Chrome does it. Returns page 1 and a session."""
+    with sync_playwright() as p:
+        # A fresh, signed-out profile. The window has to be visible: hidden Chrome gets a CAPTCHA.
+        chrome = p.chromium.launch_persistent_context("", channel="chrome", headless=False, no_viewport=True)
+        tab = chrome.pages[0]
+        tab.goto(GOOGLE)
+        if tab.query_selector("#W0wltc"):  # "Reject all" in the EU cookie dialog
+            tab.click("#W0wltc")
+        tab.fill("textarea[name=q]", query)
+        tab.press("textarea[name=q]", "Enter")
+        tab.wait_for_selector("#rso, form#captcha-form", state="attached", timeout=60_000)
+        if tab.query_selector("form#captcha-form"):
+            print("CAPTCHA: solve it in the Chrome window, the script continues by itself.", flush=True)
+            tab.wait_for_selector("#rso", state="attached", timeout=0)
+        tab.wait_for_load_state("domcontentloaded")  # the links to the next pages come last
+        agent, languages = tab.evaluate("[navigator.userAgent, navigator.languages.join(',')]")
+        headers = {"User-Agent": agent, "Accept-Language": languages, "Referer": f"{GOOGLE}/"}
+        session = requests.Session(impersonate=BROWSER, headers=headers)
+        for cookie in chrome.cookies(GOOGLE):
+            session.cookies.set(cookie["name"], cookie["value"], domain=cookie["domain"])
+        html = tab.content()
+        chrome.close()
+    return html, session
 
 
 def real_address(links, link):

@@ -5,19 +5,18 @@ On December 16, 2026, Google started asking signed-out visitors to sign in from 
 > **Sign in to continue**
 > Sign in to verify that you're a human and see more results.
 
-This script reads pages 1 to 10 without an account, in about 35 seconds.
+This script reads pages 1 to 10 without an account, in about 30 seconds.
 
 ## Try it
 
-You need Python 3.10 or newer.
+You need Python 3.10 or newer, and Google Chrome.
 
 ```
-pip install camoufox==0.5.6 curl_cffi
-python -m camoufox fetch
+pip install patchright curl_cffi
 python deep_serp.py "pasta carbonara"
 ```
 
-The second line downloads a browser, once. The script prints the title and site of every result.
+A Chrome window opens for about 3 seconds, then closes. The script prints the title and site of every result.
 
 | Command | What it does |
 |---|---|
@@ -25,7 +24,7 @@ The second line downloads a browser, once. The script prints the title and site 
 | `python deep_serp.py "pasta carbonara" 5` | Pages 1 to 5 |
 | `python deep_serp.py "pasta carbonara" --links` | Adds the real address of each result. Takes a few minutes. |
 
-If Google asks for a CAPTCHA on the first search, a browser window opens. Solve it there and the script continues.
+If Google asks for a CAPTCHA on the first search, solve it in that window and the script continues.
 
 ## How it works
 
@@ -33,7 +32,7 @@ Asking for page 4 the normal way (`/search?q=...&start=30`) returns the sign-in 
 
 Google's results page also contains a hidden loader, of type `arc`. It belongs to "More results", the button that added results to the bottom of the page. It asks for a piece of a results page instead of a whole one, and that request does not get the sign-in page.
 
-1. **Page 1, in a hidden browser.** Google checks the first search with JavaScript, so plain HTTP gets no results. The browser ([Camoufox](https://github.com/daijro/camoufox)) does that one search and closes.
+1. **Page 1, in Chrome.** Google checks the first search with JavaScript, so plain HTTP gets no results. [Patchright](https://github.com/Kaliiiiiiiiii-Vinyzu/patchright) opens your Chrome with a fresh, signed-out profile, does that one search and closes it.
 2. **Take two things from it:** the cookies, and `ei`, the ID of that results page. It is in every page link.
 3. **Every other page, with plain HTTP.** [`curl_cffi`](https://github.com/lexiforest/curl_cffi) sends the loader's request with those cookies:
 
@@ -67,6 +66,17 @@ One surprise: in an automated session, Google's *normal* pages 2 and 3 did not m
 | `start=30` | Sign-in page |
 | `start=30` with Google's own `sstk` page token | Sign-in page |
 | Clicking through pages 1, 2, 3, 4 | Sign-in page |
+
+Other ways to do the first search, same day, same connection:
+
+| Tool | Result |
+|---|---|
+| Patchright with Chrome, visible window | Works, page 1 in 2 to 3.3 seconds (5 runs) |
+| [Camoufox](https://github.com/daijro/camoufox), hidden | Works, 3.6 to 4.5 seconds (4 runs), and needs its own browser download |
+| Patchright with Chrome, hidden | CAPTCHA (1 run) |
+| Playwright with Chrome, visible window | CAPTCHA (1 run) |
+| [Lightpanda](https://github.com/lightpanda-io/browser) | Never passes the JavaScript check (1 run) |
+| `curl_cffi` alone | The loader sends back an empty answer |
 
 ## Limits
 

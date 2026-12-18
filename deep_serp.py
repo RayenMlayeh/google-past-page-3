@@ -5,10 +5,10 @@
     python deep_serp.py "pasta carbonara" --links    with the real address of each result (slower)
 """
 
-import random
 import re
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from html import unescape
 from urllib.parse import urlencode, urljoin
 
@@ -57,11 +57,12 @@ def loader_url(query, ei, page):
     return f"{GOOGLE}/search?{urlencode(params)}"
 
 
-def first_page(query):
-    """Google checks the first search with JavaScript, so Chrome does it. Returns page 1 and a session."""
+def open_session(query):
+    """Google checks the first search with JavaScript, so Chrome does it. Returns its cookies and the page ID."""
     with sync_playwright() as p:
-        # A fresh, signed-out profile. The window has to be visible: hidden Chrome gets a CAPTCHA.
-        chrome = p.chromium.launch_persistent_context("", channel="chrome", headless=False, no_viewport=True)
+        # A fresh, signed-out profile. Headless Chrome gets a CAPTCHA, so this is a normal window, placed off the screen.
+        off_screen = ["--window-position=-32000,-32000"]
+        chrome = p.chromium.launch_persistent_context("", channel="chrome", headless=False, no_viewport=True, args=off_screen)
         tab = chrome.pages[0]
         tab.goto(GOOGLE)
         if tab.query_selector("#W0wltc"):  # "Reject all" in the EU cookie dialog
@@ -71,16 +72,19 @@ def first_page(query):
         tab.wait_for_selector("#rso, form#captcha-form", state="attached", timeout=60_000)
         if tab.query_selector("form#captcha-form"):
             print("CAPTCHA: solve it in the Chrome window, the script continues by itself.", flush=True)
+            devtools = chrome.new_cdp_session(tab)
+            window = devtools.send("Browser.getWindowForTarget")["windowId"]
+            devtools.send("Browser.setWindowBounds", {"windowId": window, "bounds": {"left": 100, "top": 100}})
             tab.wait_for_selector("#rso", state="attached", timeout=0)
-        tab.wait_for_load_state("domcontentloaded")  # the links to the next pages come last
+        tab.wait_for_load_state("domcontentloaded")  # the page links, which carry the ID, come last
         agent, languages = tab.evaluate("[navigator.userAgent, navigator.languages.join(',')]")
         headers = {"User-Agent": agent, "Accept-Language": languages, "Referer": f"{GOOGLE}/"}
         session = requests.Session(impersonate=BROWSER, headers=headers)
         for cookie in chrome.cookies(GOOGLE):
             session.cookies.set(cookie["name"], cookie["value"], domain=cookie["domain"])
-        html = tab.content()
+        ei = re.search(r"[?&;]ei=([\w-]+)", tab.content())[1]
         chrome.close()
-    return html, session
+    return session, ei
 
 
 def real_address(links, link):
@@ -108,15 +112,17 @@ def show(page, html, links):
 
 def main(query, last, with_links):
     links = requests.Session(impersonate=BROWSER) if with_links else None
-    html, session = first_page(query)
-    show(1, html, links)
-    ei = re.search(r"[?&;]ei=([\w-]+)", html)[1]
-    for page in range(2, last + 1):
-        time.sleep(random.uniform(1.5, 3))
+    session, ei = open_session(query)
+
+    def load(page):
         reply = session.get(loader_url(query, ei, page), headers=LOADER_HEADERS, timeout=20)
         if "/sorry/" in reply.url:
             sys.exit("Google asks for a CAPTCHA. Wait a while, then run again.")
-        if not show(page, reply.text, links):
+        return reply.text
+
+    pages = range(1, last + 1)
+    for page, html in zip(pages, ThreadPoolExecutor(5).map(load, pages)):
+        if not show(page, html, links):
             sys.exit("No more results.")
 
 

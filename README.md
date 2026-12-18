@@ -5,7 +5,7 @@ On December 16, 2026, Google started asking signed-out visitors to sign in from 
 > **Sign in to continue**
 > Sign in to verify that you're a human and see more results.
 
-Pages 1 to 3 still load. This repo shows a way to read the next pages without an account, in Google's own order.
+Pages 1 to 3 still load. This repo shows a way to read pages 4 to 10 without an account.
 
 ## Try it
 
@@ -36,19 +36,24 @@ Google's results page also contains a hidden loader, of type `arc`. It belongs t
 
 The tokens all come from Google's own page. Nothing is forged.
 
-## Are the positions real?
+## Are the positions exact?
 
-Page 3 loads both ways, so it can be compared. The script does this on every run that starts at page 3.
+Close, but not guaranteed. Page 3 loads both ways, so the script compares the two whenever it starts at page 3.
 
-Test on December 18, 2026, query `pasta carbonara`:
+Two runs on December 18, 2026, query `pasta carbonara`:
 
-| Page | Results | Check |
+| | Run 1 | Run 2 |
 |---|---|---|
-| 3 | 9 | Same 9 results, same order as the normal page |
-| 4 | 9 | None repeated from page 3 |
-| 5 | 10 | None repeated from page 3 |
+| Pages read | 3 to 5 | 3 to 10 |
+| Page 3 against the normal page | 9 of 9, same order | 7 of 9, different order |
+| Results repeated from an earlier page | 0 | 4 of 78 |
+| Sign-in page or CAPTCHA | None | None |
 
-Pages 4 and 5 can't be compared with the normal page, because that is the page Google blocks.
+- Page 5 was identical in both runs: the same 10 results in the same order. Page 4 shared 5 of 9.
+- In run 2, 29 of the 30 results on pages 8 to 10 were videos or social posts. We don't know yet if the normal pages look like that too.
+- We don't know yet why page 3 differed in run 2. Google's results also move between two normal searches.
+
+So treat a position as approximate, and run a query more than once if the exact number matters.
 
 ## What doesn't work
 
@@ -61,7 +66,7 @@ Pages 4 and 5 can't be compared with the normal page, because that is the page G
 
 ## Limits
 
-- **Small test so far:** one query, pages 3 to 5. The script goes on to page 10, but that part is not confirmed yet. Reports are welcome in the issues.
+- **Small test so far:** one query, two runs, one connection. Reports are welcome in the issues.
 - **CAPTCHAs happen.** Go slowly. The script stops at the first one and tells you how to continue.
 - **It can stop working any day.** Google can close this path whenever it wants.
 - **Google's terms** restrict automated access. This is for learning and small tests; what you do with it is your responsibility.

@@ -39,10 +39,10 @@
 
     console.log(`PAGE ${page}\n` + list.map((r, i) => `${i + 1}. ${r}`).join('\n'));
 
-    // 3. Page 3 is not blocked, so it proves the order is Google's own.
+    // 3. Page 3 is not blocked, so it shows how close the loader is to the normal page.
     if (page === 3) {
       const shown = results(document.querySelector('#rso').outerHTML);
-      console.log(`Same results and order as the page on screen: ${JSON.stringify(list) === JSON.stringify(shown)}`);
+      console.log(`CHECK: ${list.filter(r => shown.includes(r)).length} of ${shown.length} results match the page on screen, same order: ${JSON.stringify(list) === JSON.stringify(shown)}`);
     }
     await new Promise(done => setTimeout(done, 6000 + Math.random() * 6000)); // slow down, or you get a CAPTCHA
   }

@@ -5,15 +5,27 @@ On December 16, 2026, Google started asking signed-out visitors to sign in from 
 > **Sign in to continue**
 > Sign in to verify that you're a human and see more results.
 
-Pages 1 to 3 still load. This repo shows a way to read pages 4 to 10 without an account.
+This script reads pages 1 to 10 without an account, in about 35 seconds.
 
 ## Try it
 
-1. Open a **signed-out** Chrome window (incognito works) and search for something.
-2. Click through to results **page 3**.
-3. Press `F12`, open **Console**, paste [`deep-serp.js`](deep-serp.js) and press Enter. If Chrome refuses the paste, type `allow pasting` first.
+You need Python 3.10 or newer.
 
-It prints the results of pages 3 to 10, waiting 6 to 12 seconds between pages. Nothing to install.
+```
+pip install camoufox==0.5.6 curl_cffi
+python -m camoufox fetch
+python deep_serp.py "pasta carbonara"
+```
+
+The second line downloads a browser, once. The script prints the title and site of every result.
+
+| Command | What it does |
+|---|---|
+| `python deep_serp.py "pasta carbonara"` | Pages 1 to 10 |
+| `python deep_serp.py "pasta carbonara" 5` | Pages 1 to 5 |
+| `python deep_serp.py "pasta carbonara" --links` | Adds the real address of each result. Takes a few minutes. |
+
+If Google asks for a CAPTCHA on the first search, a browser window opens. Solve it there and the script continues.
 
 ## How it works
 
@@ -21,54 +33,45 @@ Asking for page 4 the normal way (`/search?q=...&start=30`) returns the sign-in 
 
 Google's results page also contains a hidden loader, of type `arc`. It belongs to "More results", the button that added results to the bottom of the page. It asks for a piece of a results page instead of a whole one, and that request does not get the sign-in page.
 
-1. **Load page 3 normally.** Its link to page 4 carries two values: `ei`, the ID of the page you are on, and `sstk`, a token that grows with each page you visit.
-2. **Take that link and add the loader's parameters:**
+1. **Page 1, in a hidden browser.** Google checks the first search with JavaScript, so plain HTTP gets no results. The browser ([Camoufox](https://github.com/daijro/camoufox)) does that one search and closes.
+2. **Take two things from it:** the cookies, and `ei`, the ID of that results page. It is in every page link.
+3. **Every other page, with plain HTTP.** [`curl_cffi`](https://github.com/lexiforest/curl_cffi) sends the loader's request with those cookies:
 
    ```
-   /search?q=...&ei=<ei>&sstk=<sstk>&start=30
+   /search?q=pasta+carbonara&ei=<ei>&start=30
      &asearch=arc&cs=1&yv=3
      &async=arc_id:srp_<ei>_130,ffilt:all,ve_name:MoreResultsContainer,
             use_ac:false,inf:1,_id:arc-srp_<ei>_130,_pms:s,_fmt:pc
    ```
 
-   The number after `srp_<ei>_1` is the same as `start`.
-3. **Change `start` for the next pages:** 40 for page 5, 50 for page 6, and so on.
+   `start` is 30 for page 4, 40 for page 5, and so on. The number after `srp_<ei>_1` is the same as `start`.
 
-The tokens all come from Google's own page. Nothing is forged.
+**Real addresses.** Signed out, Google hides them behind `google.com/goto?url=...` links. With `--links`, the script asks for each link and reads where it redirects. About 12 quick requests are fine, then Google holds you off for a while, which is why this part is slow.
 
 ## Are the positions exact?
 
-Close, but not guaranteed. Page 3 loads both ways, so the script compares the two whenever it starts at page 3.
+Close, but not guaranteed. Tests on December 18, 2026:
 
-Two runs on December 18, 2026, query `pasta carbonara`:
+- **In a normal Chrome window**, the loader's page 3 was compared with the real page 3 for `pasta carbonara`. First run: 9 of 9 results, same order. Second run: 7 of 9, different order.
+- **This script against that Chrome window**, same query, later that day: 30 of the 39 sites Chrome showed on pages 3 to 7 were on the same page.
+- **Pages 8 to 10 were almost only videos**, in Chrome and in the script.
 
-| | Run 1 | Run 2 |
-|---|---|---|
-| Pages read | 3 to 5 | 3 to 10 |
-| Page 3 against the normal page | 9 of 9, same order | 7 of 9, different order |
-| Results repeated from an earlier page | 0 | 4 of 78 |
-| Sign-in page or CAPTCHA | None | None |
+Google's results also move between two normal searches. If the exact number matters, run a query more than once.
 
-- Page 5 was identical in both runs: the same 10 results in the same order. Page 4 shared 5 of 9.
-- In run 2, 29 of the 30 results on pages 8 to 10 were videos or social posts. We don't know yet if the normal pages look like that too.
-- We don't know yet why page 3 differed in run 2. Google's results also move between two normal searches.
-
-So treat a position as approximate, and run a query more than once if the exact number matters.
+One surprise: in an automated session, Google's *normal* pages 2 and 3 did not match Chrome, while the loader did. That is why the script uses the loader from page 2.
 
 ## What doesn't work
 
 | Tried, signed out | Result on page 4 |
 |---|---|
 | `start=30` | Sign-in page |
-| `start=30` with the `sstk` token from page 1 | Sign-in page |
+| `start=30` with Google's own `sstk` page token | Sign-in page |
 | Clicking through pages 1, 2, 3, 4 | Sign-in page |
-| The loader, with the link from page 1 instead of page 3 | Results, but several had been on page 3 in an earlier search. Use the link from page 3. |
 
 ## Limits
 
-- **Small test so far:** one query, two runs, one connection. Reports are welcome in the issues.
-- **No real addresses.** Signed out, Google hides them behind `google.com/goto?url=...` links. The script prints those; clicking one opens the real page.
-- **CAPTCHAs happen.** Go slowly. The script stops at the first one and tells you how to continue.
+- **Small test so far:** a handful of queries, one day, one home connection. Reports are welcome in the issues.
+- **CAPTCHAs happen.** The more you search, the more you get.
 - **It can stop working any day.** Google can close this path whenever it wants.
 - **Google's terms** restrict automated access. This is for learning and small tests; what you do with it is your responsibility.
 

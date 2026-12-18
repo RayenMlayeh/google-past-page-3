@@ -7,6 +7,10 @@ Since December 16, 2026, Google asks signed-out desktop visitors to sign in from
 
 This script still gets pages 1 to 10, signed out, in about 10 seconds. It is [one short file](deep_serp.py).
 
+![The script printing Google results from page 1 to page 10, signed out](demo.gif)
+
+*A real run that took 10 seconds. The wait is shortened and the output slowed down so you can read it.*
+
 ## Try it
 
 You need Python 3.10 or newer, and Google Chrome.

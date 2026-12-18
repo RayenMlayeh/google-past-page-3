@@ -23,6 +23,8 @@ PAGE 1
 ...
 ```
 
+On a Linux server without a screen, put `xvfb-run -a` in front of the command.
+
 Add a number to stop earlier (`"pasta carbonara" 5`), or `--links` to get the full address of each result. `--links` is slow: from 40 seconds for one page to several minutes for ten.
 
 ## How it works
@@ -57,7 +59,7 @@ If Google asks for a CAPTCHA, the Chrome window comes onto the screen. Solve it 
 ## Limits
 
 - **Positions are close, not exact.** For one query, 29 to 31 of the 39 sites a normal Chrome window showed on pages 3 to 7 were on the same page here. Two runs in a row gave the same pages 1 and 2, and small differences after that.
-- **Tested little:** a few queries, one home connection, Windows only.
+- **Tested on** Windows and Linux, with about 15 queries, from Tunisia and Saudi Arabia. Not tested on a Mac, or from the EU, where Google shows a cookie dialog first. The script is written to reject it.
 - **Many searches bring CAPTCHAs.**
 - **It can stop working any day.** If it does, please open an issue.
 - Google's terms restrict automated access. This is for learning; how you use it is your responsibility.

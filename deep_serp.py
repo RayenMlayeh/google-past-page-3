@@ -17,6 +17,7 @@ from patchright.sync_api import sync_playwright
 
 GOOGLE = "https://www.google.com"
 BROWSER = "chrome"  # plain requests look like the browser that opened the session
+RETRY = requests.RetryStrategy(count=3, delay=2)  # waits 2, 4, then 6 seconds when a connection fails
 LOADER_HEADERS = {"Accept": "*/*", "Sec-Fetch-Dest": "empty", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Site": "same-origin"}
 
 
@@ -79,7 +80,7 @@ def open_session(query):
         tab.wait_for_load_state("domcontentloaded")  # the page links, which carry the ID, come last
         agent, languages = tab.evaluate("[navigator.userAgent, navigator.languages.join(',')]")
         headers = {"User-Agent": agent, "Accept-Language": languages, "Referer": f"{GOOGLE}/"}
-        session = requests.Session(impersonate=BROWSER, headers=headers)
+        session = requests.Session(impersonate=BROWSER, headers=headers, retry=RETRY)
         for cookie in chrome.cookies(GOOGLE):
             session.cookies.set(cookie["name"], cookie["value"], domain=cookie["domain"])
         ei = re.search(r"[?&;]ei=([\w-]+)", tab.content())[1]
@@ -111,7 +112,7 @@ def show(page, html, links):
 
 
 def main(query, last, with_links):
-    links = requests.Session(impersonate=BROWSER) if with_links else None
+    links = requests.Session(impersonate=BROWSER, retry=RETRY) if with_links else None
     session, ei = open_session(query)
 
     def load(page):
@@ -123,7 +124,8 @@ def main(query, last, with_links):
     pages = range(1, last + 1)
     for page, html in zip(pages, ThreadPoolExecutor(5).map(load, pages)):
         if not show(page, html, links):
-            sys.exit("No more results.")
+            print("No more results.")
+            break
 
 
 if __name__ == "__main__":
